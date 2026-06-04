@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Sports Med Triage: ENT & Eye Emergency Simulator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for medical icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        comfortaa: ['Comfortaa', 'cursive'],
+                    },
+                    colors: {
+                        medical: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            900: '#0c4a6e',
+                        },
+                        emergency: '#f97316',
+                        danger: '#ef4444',
+                        success: '#22c55e'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Hide scrollbars for an app-like experience */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+        body {
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            user-select: none;
+        }
+        /* Mobile-first Mockup Frame (displays as phone on desktop, fits screen on mobile) */
+        .app-container {
+            width: 100%;
+            max-width: 430px;
+            height: 100vh;
+            max-height: 932px;
+            overflow: hidden;
+            position: relative;
+        }
+        @media (min-width: 640px) {
+            .app-container {
+                border-radius: 40px;
+                border: 8px solid #1e293b;
+                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+                height: 85vh;
+            }
+        }
+        /* Sound Synth Engine */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playTone(freq, type, duration) {
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+            success() {
+                this.playTone(523.25, 'sine', 0.1); // C5
+                setTimeout(() => this.playTone(659.25, 'sine', 0.15), 100); // E5
+            }
+            error() {
+                this.playTone(150, 'sawtooth', 0.25);
+            }
+            tap() {
+                this.playTone(400, 'sine', 0.05);
+            }
+        }
+        const sfx = new SoundEngine();
+    </style>
+</head>
+<body class="flex justify-center items-center min-h-screen">
+
+    <!-- Primary App Container mimicking an iPhone view -->
+    <div class="app-container bg-slate-900 flex flex-col text-white select-none">
+        
+        <!-- Header status bar emulator -->
+        <div class="px-6 pt-3 pb-2 flex justify-between items-center text-xs text-slate-400 bg-slate-900 border-b border-slate-800/50 z-20 shrink-0">
+            <span class="font-bold">AH 501 - Ch. 26</span>
+            <div class="flex items-center gap-1">
+                <i class="fa-solid fa-signal text-[10px]"></i>
+                <i class="fa-solid fa-wifi text-[10px]"></i>
+                <i class="fa-solid fa-battery-three-quarters text-xs"></i>
+            </div>
+        </div>
+
+        <!-- Scrollable content window -->
+        <div id="screen-viewport" class="flex-grow overflow-y-auto px-5 py-4 pb-24 relative">
+            
+            <!-- SCREEN: Landing Screen -->
+            <div id="screen-home" class="space-y-6">
+                <div class="text-center py-4 space-y-2">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-sky-500/10 text-sky-400 text-3xl mb-2">
+                        <i class="fa-solid fa-user-doctor"></i>
+                    </div>
+                    <h1 class="font-comfortaa text-2xl font-bold tracking-tight text-white px-2">
+                        Sports Med Triage
+                    </h1>
+                    <p class="text-sm text-sky-300">ENT & Eye Emergency Simulator</p>
+                    <p class="text-xs text-slate-400 max-w-[280px] mx-auto">Master Chapter 26 (Slides 48-64) pathology assessment directly from your iPhone.</p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3">
+                    <!-- Menu Card: Triage Simulator -->
+                    <button onclick="startGameMode('triage')" class="w-full text-left p-4 rounded-2xl bg-gradient-to-r from-sky-950 to-sky-900 border border-sky-800/60 flex items-center justify-between group active:scale-95 transition-transform">
+                        <div class="flex items-center gap-4">
+                            <span class="w-12 h-12 flex items-center justify-center rounded-2xl bg-sky-500/20 text-sky-400 text-xl"><i class="fa-solid fa-suitcase-medical"></i></span>
+                            <div>
+                                <h3 class="font-bold text-sm">Emergency Triage</h3>
+                                <p class="text-xs text-slate-400">Diagnose & manage field injuries</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-slate-500 group-hover:translate-x-1 transition-transform"></i>
+                    </button>
+
+                    <!-- Menu Card: Pathology Matcher -->
+                    <button onclick="startGameMode('match')" class="w-full text-left p-4 rounded-2xl bg-gradient-to-r from-emerald-950 to-emerald-900 border border-emerald-800/60 flex items-center justify-between group active:scale-95 transition-transform">
+                        <div class="flex items-center gap-4">
+                            <span class="w-12 h-12 flex items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-400 text-xl"><i class="fa-solid fa-eye-dropper"></i></span>
+                            <div>
+                                <h3 class="font-bold text-sm">Visual Pathology</h3>
+                                <p class="text-xs text-slate-400">Identify clinical conditions</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-slate-500 group-hover:translate-x-1 transition-transform"></i>
+                    </button>
+
+                    <!-- Menu Card: Eye Pursuit Tracker Simulator -->
+                    <button onclick="startGameMode('eyetracker')" class="w-full text-left p-4 rounded-2xl bg-gradient-to-r from-purple-950 to-purple-900 border border-purple-800/60 flex items-center justify-between group active:scale-95 transition-transform">
+                        <div class="flex items-center gap-4">
+                            <span class="w-12 h-12 flex items-center justify-center rounded-2xl bg-purple-500/20 text-purple-400 text-xl"><i class="fa-solid fa-compass"></i></span>
+                            <div>
+                                <h3 class="font-bold text-sm">Cranial Nerve Eye Test</h3>
+                                <p class="text-xs text-slate-400">Interactive tracking & PEARL test</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-slate-500 group-hover:translate-x-1 transition-transform"></i>
+                    </button>
+                </div>
+
+                <!-- Stats Summary -->
+                <div class="bg-slate-800/40 rounded-2xl p-4 border border-slate-700/50 space-y-3">
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-sky-400"></i> Your Progress
+                    </h4>
+                    <div class="grid grid-cols-2 gap-3 text-center">
+                        <div class="p-3 bg-slate-900/50 rounded-xl border border-slate-800">
+                            <span id="stat-high-score" class="block text-xl font-bold text-white">0</span>
+                            <span class="text-[10px] text-slate-500 uppercase">Max Streak</span>
+                        </div>
+                        <div class="p-3 bg-slate-900/50 rounded-xl border border-slate-800">
+                            <span id="stat-total-cases" class="block text-xl font-bold text-sky-400">0</span>
+                            <span class="text-[10px] text-slate-500 uppercase">Diagnoses</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SCREEN: Triage Game Screen -->
+            <div id="screen-triage" class="hidden space-y-4">
+                <!-- Header HUD -->
+                <div class="flex justify-between items-center bg-slate-800/50 px-3 py-2.5 rounded-xl border border-slate-700/40">
+                    <button onclick="exitToHome()" class="text-slate-400 text-xs active:text-white"><i class="fa-solid fa-arrow-left"></i> Home</button>
+                    <div class="text-center">
+                        <span id="triage-progress" class="text-[11px] text-sky-400 font-bold block">Case 1 of 8</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-xs">
+                        <i class="fa-solid fa-fire text-amber-500"></i>
+                        <span id="triage-score" class="font-bold">Streak: 0</span>
+                    </div>
+                </div>
+
+                <!-- Patient Case Card -->
+                <div class="bg-slate-800 rounded-2xl border border-slate-700 p-4 space-y-4 shadow-xl">
+                    <div class="flex justify-between items-start">
+                        <div class="space-y-1">
+                            <span class="px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-400 text-[10px] font-bold tracking-wide uppercase">On-Field Emergency</span>
+                            <h2 id="patient-name" class="font-bold text-lg text-white">Athlete Incident</h2>
+                        </div>
+                        <div class="flex space-x-1">
+                            <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                        </div>
+                    </div>
+                    
+                    <!-- Symptom Description Panel -->
+                    <div class="p-3.5 bg-slate-950 rounded-xl border border-slate-800">
+                        <p id="patient-scenarios" class="text-sm leading-relaxed text-slate-300">
+                            "A wrestler takes a brutal hit to the side of the head. Their ear has massive localized swelling and is warm to the touch. Fluid is visibly tracking underneath the skin folds."
+                        </p>
+                    </div>
+
+                    <!-- Slide Reference Badge -->
+                    <div class="flex justify-between items-center text-[11px] text-slate-500">
+                        <span id="slide-reference"><i class="fa-solid fa-book-open"></i> Slide Info</span>
+                        <span id="category-badge" class="uppercase font-bold tracking-wider text-sky-400">EAR INJURY</span>
+                    </div>
+                </div>
+
+                <!-- Phase 1 Options: Select Diagnosis -->
+                <div id="triage-options-container" class="space-y-2">
+                    <p class="text-xs text-slate-400 font-semibold px-1">Phase 1: Diagnosis Selection</p>
+                    <div id="triage-choices" class="space-y-2">
+                        <!-- Dynamic Buttons injection -->
+                    </div>
+                </div>
+
+                <!-- Phase 2 Management Card (Initially hidden) -->
+                <div id="triage-management-container" class="hidden space-y-3">
+                    <div class="p-3 bg-emerald-950/20 border border-emerald-800/40 rounded-xl text-xs text-emerald-400 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-check"></i> Right diagnosis! Now choose correct clinical management.
+                    </div>
+                    <div id="triage-management-choices" class="space-y-2">
+                        <!-- Dynamic Buttons injection -->
+                    </div>
+                </div>
+
+                <!-- Educational Feedback Overlay -->
+                <div id="triage-feedback" class="hidden p-4 rounded-xl space-y-2">
+                    <!-- Dynamic feedback injects here -->
+                </div>
+                
+                <button id="btn-next-triage" class="hidden w-full py-3 bg-sky-500 text-slate-950 rounded-xl font-bold text-sm active:scale-95 transition-transform flex items-center justify-center gap-2">
+                    <span>Next Case</span> <i class="fa-solid fa-circle-chevron-right"></i>
+                </button>
+            </div>
+
+            <!-- SCREEN: Pathology Matcher -->
+            <div id="screen-match" class="hidden space-y-4">
+                <div class="flex justify-between items-center bg-slate-800/50 px-3 py-2.5 rounded-xl border border-slate-700/40">
+                    <button onclick="exitToHome()" class="text-slate-400 text-xs active:text-white"><i class="fa-solid fa-arrow-left"></i> Home</button>
+                    <div class="text-center">
+                        <span class="text-[11px] text-emerald-400 font-bold block">Visual Pathologist</span>
+                    </div>
+                    <div class="text-xs">
+                        <span id="match-score" class="font-bold">Correct: 0/4</span>
+                    </div>
+                </div>
+
+                <div class="text-center">
+                    <h2 class="text-base font-bold">Match Pathology Illustration</h2>
+                    <p class="text-xs text-slate-400">Match the simulated clinical rendering with the correct pathology</p>
+                </div>
+
+                <!-- Pathology Render Box -->
+                <div class="w-full aspect-square bg-slate-950 rounded-3xl border border-slate-800 relative flex items-center justify-center overflow-hidden py-6">
+                    <div id="illustration-container" class="w-52 h-52 flex items-center justify-center">
+                        <!-- Pathologies SVG Injector -->
+                    </div>
+                </div>
+
+                <!-- Answers Options Grid -->
+                <div id="match-options" class="grid grid-cols-2 gap-2">
+                    <!-- Answers generated dynamically -->
+                </div>
+
+                <div id="match-feedback" class="hidden p-3.5 rounded-xl text-center text-sm font-semibold"></div>
+            </div>
+
+            <!-- SCREEN: Cranial Nerve Eye Tracker -->
+            <div id="screen-eyetracker" class="hidden space-y-4">
+                <div class="flex justify-between items-center bg-slate-800/50 px-3 py-2.5 rounded-xl border border-slate-700/40">
+                    <button onclick="exitToHome()" class="text-slate-400 text-xs active:text-white"><i class="fa-solid fa-arrow-left"></i> Home</button>
+                    <div class="text-center">
+                        <span class="text-[11px] text-purple-400 font-bold block">Assessment Lab</span>
+                    </div>
+                    <span class="text-xs text-amber-400 font-bold"><i class="fa-solid fa-vial"></i> Interactive</span>
+                </div>
+
+                <div class="text-center">
+                    <h2 class="text-sm font-bold">Cranial Nerve III, IV & VI Evaluation</h2>
+                    <p class="text-xs text-slate-400">Test PEARL and Tracking functions. Select the presenting condition.</p>
+                </div>
+
+                <!-- Interactive Track Area -->
+                <div id="tracking-canvas" class="w-full h-64 bg-slate-950 rounded-2xl border border-slate-800 relative overflow-hidden">
+                    <!-- Instructions -->
+                    <div id="tracking-instruct" class="absolute inset-x-0 top-3 text-center pointer-events-none z-10 transition-opacity">
+                        <span class="bg-slate-900/80 px-2.5 py-1 rounded-full text-[10px] text-purple-300 border border-purple-800/40">Drag Penlight <i class="fa-solid fa-hand-pointer text-amber-400 animate-bounce"></i> to test tracking</span>
+                    </div>
+
+                    <!-- Visual Eyes -->
+                    <div class="absolute inset-x-0 top-1/2 -translate-y-12 flex justify-center gap-12 pointer-events-none">
+                        <!-- Left Eye -->
+                        <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center border-2 border-slate-300 relative shadow-inner">
+                            <div id="left-pupil" class="w-8 h-8 bg-slate-950 rounded-full flex items-center justify-center transition-all duration-75">
+                                <div class="w-2.5 h-2.5 bg-white rounded-full opacity-60 absolute top-2.5 left-2.5"></div>
+                            </div>
+                        </div>
+                        <!-- Right Eye -->
+                        <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center border-2 border-slate-300 relative shadow-inner">
+                            <div id="right-pupil" class="w-8 h-8 bg-slate-950 rounded-full flex items-center justify-center transition-all duration-75">
+                                <div class="w-2.5 h-2.5 bg-white rounded-full opacity-60 absolute top-2.5 left-2.5"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Movable Penlight Target -->
+                    <div id="penlight" class="absolute w-12 h-12 rounded-full border-2 border-yellow-400 bg-yellow-400/20 flex items-center justify-center cursor-pointer touch-none shadow-lg shadow-yellow-500/20" style="left: calc(50% - 24px); bottom: 15px;">
+                        <i class="fa-solid fa-lightbulb text-yellow-400 text-lg"></i>
+                    </div>
+                </div>
+
+                <!-- Quick Clinical Selectors -->
+                <div class="space-y-2">
+                    <p class="text-xs text-slate-400 font-bold">Diagnose Patient's Eye Reaction:</p>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button onclick="assessEyeReaction('normal')" class="w-full py-3 bg-slate-800 hover:bg-slate-700/80 rounded-xl text-left px-4 border border-slate-700/60 text-xs font-semibold flex justify-between items-center active:scale-95 transition-transform">
+                            <span>1. Normal - Smooth Tracking & PEARL Reactivity</span>
+                            <i class="fa-solid fa-circle-question text-slate-500"></i>
+                        </button>
+                        <button onclick="assessEyeReaction('blowout')" class="w-full py-3 bg-slate-800 hover:bg-slate-700/80 rounded-xl text-left px-4 border border-slate-700/60 text-xs font-semibold flex justify-between items-center active:scale-95 transition-transform">
+                            <span>2. Orbital Blowout Fracture - Restricted Upward Gaze</span>
+                            <i class="fa-solid fa-circle-question text-slate-500"></i>
+                        </button>
+                        <button onclick="assessEyeReaction('anisocoria')" class="w-full py-3 bg-slate-800 hover:bg-slate-700/80 rounded-xl text-left px-4 border border-slate-700/60 text-xs font-semibold flex justify-between items-center active:scale-95 transition-transform">
+                            <span>3. Anisocoria / Dilated Pupil - Brain Trauma Indicator</span>
+                            <i class="fa-solid fa-circle-question text-slate-500"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Eye Tracker Feedback Overlay -->
+                <div id="eyetracker-feedback" class="hidden p-3.5 rounded-xl text-center text-xs font-semibold"></div>
+            </div>
+
+        </div>
+
+        <!-- Navigation bottom bar -->
+        <div class="absolute bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 py-2.5 px-4 flex justify-around items-center text-slate-400 z-20 shrink-0">
+            <button onclick="navigateTo('home')" class="nav-tab flex flex-col items-center gap-1 active:scale-95 text-sky-400" id="tab-home">
+                <i class="fa-solid fa-house text-lg"></i>
+                <span class="text-[9px] font-semibold tracking-wider">Home</span>
+            </button>
+            <button onclick="navigateTo('triage')" class="nav-tab flex flex-col items-center gap-1 active:scale-95" id="tab-triage">
+                <i class="fa-solid fa-suitcase-medical text-lg"></i>
+                <span class="text-[9px] font-semibold tracking-wider">Triage</span>
+            </button>
+            <button onclick="navigateTo('match')" class="nav-tab flex flex-col items-center gap-1 active:scale-95" id="tab-match">
+                <i class="fa-solid fa-eye-dropper text-lg"></i>
+                <span class="text-[9px] font-semibold tracking-wider">Visuals</span>
+            </button>
+            <button onclick="navigateTo('eyetracker')" class="nav-tab flex flex-col items-center gap-1 active:scale-95" id="tab-eyetracker">
+                <i class="fa-solid fa-compass text-lg"></i>
+                <span class="text-[9px] font-semibold tracking-wider">Assessment</span>
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Scripting for Gameplay mechanics -->
+    <script>
+        // Game Datasets from AH 501 Chapter 26 (Slides 48-64)
+        const triageData = [
+            {
+                name: "Athlete Case 1",
+                scenario: "A freestyle wrestler takes repeated violent friction and compression hits to their ear. It presents with swelling, bleeding, and fluid pooling under the tissue, tearing the outer layer from the cartilage.",
+                diagnosis: "Auricular Hematoma (Cauliflower Ear)",
+                choices: ["Otitis Externa", "Auricular Hematoma (Cauliflower Ear)", "Impacted Cerumen", "Tympanic Membrane Rupture"],
+                management: "Aspiration, pressure bandage, or custom splint to prevent coagulation and fibrosis.",
+                mgmtChoices: [
+                    "Cotton-tipped applicator deep cleaning.",
+                    "Aspiration, pressure bandage, or custom splint to prevent coagulation and fibrosis.",
+                    "Immediate referral for cervical collar immobilization."
+                ],
+                slide: "Slides 57-58",
+                category: "EAR INJURY"
+            },
+            {
+                name: "Athlete Case 2",
+                scenario: "A diver slapped the water surface with their unprotected ear. They report hearing a loud 'pop' followed by sudden ear pain, extreme dizziness, mild nausea, and transient hearing loss.",
+                diagnosis: "Rupture of Tympanic Membrane",
+                choices: ["Otitis Media", "Otitis Externa", "Rupture of Tympanic Membrane", "Impacted Cerumen"],
+                management: "Do not put anything inside the ear. Refer to doctor, monitor for infection, typically heals spontaneously.",
+                mgmtChoices: [
+                    "Irrigate ear canal with warm saline and earwax drops immediately.",
+                    "Do not put anything inside the ear. Refer to doctor, monitor for infection, typically heals spontaneously.",
+                    "Apply tight outer ear pressure compression wrap."
+                ],
+                slide: "Slide 59",
+                category: "EAR INJURY"
+            },
+            {
+                name: "Athlete Case 3",
+                scenario: "A soccer player is struck in the eye by a direct blunt kick. They complain of blurred vision. On assessment under penlight, you identify a pooling reddish layer of blood settled at the bottom of the anterior chamber.",
+                diagnosis: "Hyphema",
+                choices: ["Orbital Hematoma", "Hyphema", "Retinal Detachment", "Ruptured Globe"],
+                management: "Immediate physician referral, bilateral eye patch cover, transport in recumbent/elevated position (30-40 deg).",
+                mgmtChoices: [
+                    "Immediate physician referral, bilateral eye patch cover, transport in recumbent/elevated position (30-40 deg).",
+                    "Cold pressure compress for 30 minutes, resume play if tracking returns.",
+                    "Apply visual eye drops and patch affected eye only."
+                ],
+                slide: "Slide 62",
+                category: "EYE INJURY"
+            },
+            {
+                name: "Athlete Case 4",
+                scenario: "A baseball player gets struck hard in the eye area. They state it is painless, but report seeing floaters, black dots, and occasional lightning-like flashes. They describe a 'curtain falling over their vision.'",
+                diagnosis: "Retinal Detachment",
+                choices: ["Corneal Abrasion", "Retinal Detachment", "Orbital Blowout Fracture", "Acute Conjunctivitis"],
+                management: "Immediate medical referral. Restrict activity, patch both eyes together, and keep patient flat to minimize eye motion.",
+                mgmtChoices: [
+                    "Irrigate with sterile solution to clear debris, return to play if acuity is 20/20.",
+                    "No field care needed. Follow up in 24 hours.",
+                    "Immediate medical referral. Restrict activity, patch both eyes together, and keep patient flat to minimize eye motion."
+                ],
+                slide: "Slide 63",
+                category: "EYE INJURY"
+            },
+            {
+                name: "Athlete Case 5",
+                scenario: "A lacrosse player takes a direct blow to the nose tip. They complain of persistent low-grade nasal congestion and localized pain on the septum, with minor nosebleeds.",
+                diagnosis: "Deviated Septum",
+                choices: ["Nasal Fracture", "Deviated Septum", "Epistaxis", "Orbital Floor Fracture"],
+                management: "Assess for hematoma. Control any bleeding and refer to physician for eventual septoplasty.",
+                mgmtChoices: [
+                    "Assess for hematoma. Control any bleeding and refer to physician for eventual septoplasty.",
+                    "Pack nostrils with direct horizontal pressure and apply nose splint immediately.",
+                    "Tilt head backward completely and apply cold pack to posterior neck."
+                ],
+                slide: "Slide 55",
+                category: "NASAL INJURY"
+            },
+            {
+                name: "Athlete Case 6",
+                scenario: "An outfielder gets hit directly in the eye socket by a ball. They display diplopia (double vision), downward displacement of the eyeball, total loss of upward gaze, and direct numbness over the infraorbital cheek.",
+                diagnosis: "Orbital Fracture (Blowout)",
+                choices: ["Zygomatic Fracture", "Orbital Fracture (Blowout)", "Ruptured Globe", "Corneal Abrasion"],
+                management: "Immediate referral for X-ray to confirm. Instruct patient absolutely NOT to blow nose (prevents air tracking).",
+                mgmtChoices: [
+                    "Immediate referral for X-ray to confirm. Instruct patient absolutely NOT to blow nose (prevents air tracking).",
+                    "Perform immediate physical alignment on the infraorbital rim.",
+                    "Administer pain medicine and instruct athlete to clear nasal passages thoroughly."
+                ],
+                slide: "Slide 61",
+                category: "EYE INJURY"
+            },
+            {
+                name: "Athlete Case 7",
+                scenario: "A football receiver is 'clotheslined' by a defender. They are gasping, have spasmodic coughing, hoarse voice output, and are coughing up frothy blood with cyanotic lips.",
+                diagnosis: "Throat Contusion",
+                choices: ["Mandible Fracture", "Throat Contusion", "Ruptured Vocal Cords", "Deviated Septum"],
+                management: "Emergency! Maintain airway space immediately. Watch closely for respiratory occlusion. Prepare to transport.",
+                mgmtChoices: [
+                    "Perform cricoid manipulation and let patient rest in prone position.",
+                    "Emergency! Maintain airway space immediately. Watch closely for respiratory occlusion. Prepare to transport.",
+                    "Apply immediate ice pack directly compression wrapping throat area."
+                ],
+                slide: "Slide 64",
+                category: "THROAT INJURY"
+            },
+            {
+                name: "Athlete Case 8",
+                scenario: "An active swimmer reports intense ear canal pain, scaling itching, and mild yellow discharge. Examination shows a highly swollen canal with water entrapment.",
+                diagnosis: "Otitis Externa (Swimmer's Ear)",
+                choices: ["Otitis Media", "Otitis Externa (Swimmer's Ear)", "Impacted Cerumen", "Auricular Hematoma"],
+                management: "Refer for antibiotic ear drops. Prevent water pooling using drying drops (acid/alcohol mix). No swimming.",
+                mgmtChoices: [
+                    "Syringe out canal contents using direct hot water flushing.",
+                    "Refer for antibiotic ear drops. Prevent water pooling using drying drops (acid/alcohol mix). No swimming.",
+                    "Insert tight foam earplugs inside ear and allow training in pool."
+                ],
+                slide: "Slide 60",
+                category: "EAR INJURY"
+            }
+        ];
+
+        // Pathology Matcher Dataset with Inline SVGs
+        const matchData = [
+            {
+                name: "Hyphema",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <circle cx="50" cy="50" r="45" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+                        <circle cx="50" cy="50" r="28" fill="#1e3a8a"/>
+                        <circle cx="50" cy="50" r="12" fill="#0f172a"/>
+                        <path d="M 23 57 A 28 28 0 0 0 77 57 Z" fill="#ef4444"/>
+                        <line x1="23" y1="57" x2="77" y2="57" stroke="#b91c1c" stroke-width="1.5"/>
+                      </svg>`,
+                desc: "Slide 62: Blood pooling in the anterior chamber, forming a settling level over the iris."
+            },
+            {
+                name: "Ruptured Tympanic Membrane",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <ellipse cx="50" cy="50" rx="42" ry="32" fill="#fda4af" stroke="#f43f5e" stroke-width="2" opacity="0.8"/>
+                        <line x1="50" y1="25" x2="52" y2="55" stroke="#ffe4e6" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M 44 50 Q 50 48 53 58 Q 44 65 44 50 Z" fill="#0f172a" stroke="#be123c" stroke-width="1.5"/>
+                        <circle cx="48" cy="55" r="1.5" fill="#f43f5e"/>
+                      </svg>`,
+                desc: "Slide 59: Direct perforation or visible tearing of the eardrum translucent membrane."
+            },
+            {
+                name: "Cauliflower Ear",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <path d="M 35 20 C 65 10, 80 35, 70 65 C 65 80, 45 85, 35 75" fill="none" stroke="#f1f5f9" stroke-width="4" stroke-linecap="round"/>
+                        <circle cx="55" cy="30" r="12" fill="#fda4af" stroke="#f43f5e" stroke-width="2"/>
+                        <circle cx="62" cy="42" r="10" fill="#fecdd3" stroke="#f43f5e" stroke-width="1.5"/>
+                        <circle cx="48" cy="38" r="7" fill="#ffe4e6" stroke="#f43f5e" stroke-width="1"/>
+                        <path d="M 35 45 C 45 50, 50 65, 45 70" fill="none" stroke="#94a3b8" stroke-width="3"/>
+                      </svg>`,
+                desc: "Slides 57-58: Deformed cartilage with firm, nodular cauliflower-like swellings."
+            },
+            {
+                name: "Anisocoria (Unequal Pupils)",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <!-- Left Normal Eye -->
+                        <rect x="5" y="30" width="40" height="40" rx="10" fill="#1e293b"/>
+                        <circle cx="25" cy="50" r="15" fill="#3b82f6"/>
+                        <circle cx="25" cy="50" r="5" fill="#020617"/>
+                        <!-- Right Dilated Eye -->
+                        <rect x="55" y="30" width="40" height="40" rx="10" fill="#1e293b"/>
+                        <circle cx="75" cy="50" r="15" fill="#3b82f6"/>
+                        <circle cx="75" cy="50" r="11" fill="#020617"/>
+                      </svg>`,
+                desc: "Slide 51/54: Unequal pupil sizing (PEARL test indicator of intracranial pressure/injury)."
+            }
+        ];
+
+        // State variables
+        let currentScreen = 'home';
+        let triageIndex = 0;
+        let streak = 0;
+        let scoreHighScore = 0;
+        let totalCasesCount = 0;
+        
+        let matchIndex = 0;
+        let matchCorrectCount = 0;
+        let matchAnswersOrder = [];
+
+        // App Initialization
+        window.onload = function() {
+            loadSavedStats();
+            // Handle Penlight Tracking Mechanics
+            initPenlightControls();
+        };
+
+        // Screen Routing
+        function navigateTo(screenId) {
+            sfx.tap();
+            document.querySelectorAll('.app-container > div[id^="screen-"]').forEach(scr => {
+                scr.classList.add('hidden');
+            });
+            document.getElementById(`screen-${screenId}`).classList.remove('hidden');
+            currentScreen = screenId;
+
+            // Highlight Tab Bars
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('text-sky-400', 'text-emerald-400', 'text-purple-400');
+            });
+            const tabColor = screenId === 'match' ? 'text-emerald-400' : screenId === 'eyetracker' ? 'text-purple-400' : 'text-sky-400';
+            document.getElementById(`tab-${screenId}`).classList.add(tabColor);
+
+            if (screenId === 'triage') startTriageGame();
+            if (screenId === 'match') startMatchGame();
+        }
+
+        function exitToHome() {
+            navigateTo('home');
+        }
+
+        function startGameMode(mode) {
+            navigateTo(mode);
+        }
+
+        // --- STATS LOGIC ---
+        function loadSavedStats() {
+            scoreHighScore = localStorage.getItem('sports_med_high_streak') || 0;
+            totalCasesCount = localStorage.getItem('sports_med_cases') || 0;
+            updateStatsDOM();
+        }
+
+        function updateStatsDOM() {
+            document.getElementById('stat-high-score').innerText = scoreHighScore;
+            document.getElementById('stat-total-cases').innerText = totalCasesCount;
+        }
+
+        function triggerStatsIncrement(isCorrect) {
+            if (isCorrect) {
+                streak++;
+                if (streak > scoreHighScore) {
+                    scoreHighScore = streak;
+                    localStorage.setItem('sports_med_high_streak', scoreHighScore);
+                }
+            } else {
+                streak = 0;
+            }
+            totalCasesCount++;
+            localStorage.setItem('sports_med_cases', totalCasesCount);
+            updateStatsDOM();
+        }
+
+        // --- GAME: EMERGENCY TRIAGE ---
+        function startTriageGame() {
+            triageIndex = 0;
+            streak = 0;
+            document.getElementById('triage-score').innerText = `Streak: ${streak}`;
+            renderTriageCase();
+        }
+
+        function renderTriageCase() {
+            const data = triageData[triageIndex];
+            document.getElementById('triage-progress').innerText = `Case ${triageIndex + 1} of ${triageData.length}`;
+            document.getElementById('patient-name').innerText = `Incident at ${data.category === 'EAR INJURY' ? 'Wrestling Mat' : data.category === 'EYE INJURY' ? 'Baseball Field' : 'Training Ground'}`;
+            document.getElementById('patient-scenarios').innerText = `"${data.scenario}"`;
+            document.getElementById('slide-reference').innerHTML = `<i class="fa-solid fa-book-open"></i> Reference: ${data.slide}`;
+            document.getElementById('category-badge').innerText = data.category;
+            
+            // Render Diagnosis choices
+            const choicesContainer = document.getElementById('triage-choices');
+            choicesContainer.innerHTML = '';
+            document.getElementById('triage-options-container').classList.remove('hidden');
+            document.getElementById('triage-management-container').classList.add('hidden');
+            document.getElementById('triage-feedback').classList.add('hidden');
+            document.getElementById('btn-next-triage').classList.add('hidden');
+
+            data.choices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left py-3.5 px-4 rounded-xl bg-slate-800 border border-slate-700 hover:bg-slate-700/60 active:scale-98 transition text-xs font-semibold flex items-center justify-between";
+                btn.innerHTML = `<span>${choice}</span><i class="fa-solid fa-chevron-right text-slate-500"></i>`;
+                btn.onclick = () => selectDiagnosis(choice, btn);
+                choicesContainer.appendChild(btn);
+            });
+        }
+
+        function selectDiagnosis(choice, btnElement) {
+            const currentCase = triageData[triageIndex];
+            if (choice === currentCase.diagnosis) {
+                sfx.success();
+                // Highlight correct button
+                btnElement.className = "w-full text-left py-3.5 px-4 rounded-xl bg-emerald-950/60 border border-emerald-500/80 text-emerald-400 text-xs font-bold flex items-center justify-between";
+                btnElement.innerHTML += `<i class="fa-solid fa-circle-check"></i>`;
+                
+                // Proceed to phase 2: Clinical Management
+                setTimeout(() => {
+                    document.getElementById('triage-options-container').classList.add('hidden');
+                    renderTriageManagementChoices();
+                }, 800);
+            } else {
+                sfx.error();
+                btnElement.className = "w-full text-left py-3.5 px-4 rounded-xl bg-red-950/60 border border-red-500/80 text-red-400 text-xs font-bold flex items-center justify-between animate-shake";
+                btnElement.innerHTML += `<i class="fa-solid fa-circle-xmark"></i>`;
+                triggerStatsIncrement(false);
+                document.getElementById('triage-score').innerText = `Streak: ${streak}`;
+                
+                // Show help overlay instantly
+                showTriageFeedback(false);
+            }
+        }
+
+        function renderTriageManagementChoices() {
+            const data = triageData[triageIndex];
+            const mContainer = document.getElementById('triage-management-choices');
+            mContainer.innerHTML = '';
+            document.getElementById('triage-management-container').classList.remove('hidden');
+
+            data.mgmtChoices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left py-3 px-4 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold flex items-center justify-between";
+                btn.innerHTML = `<span>${choice}</span>`;
+                btn.onclick = () => selectManagement(choice, btn);
+                mContainer.appendChild(btn);
+            });
+        }
+
+        function selectManagement(choice, btnElement) {
+            const currentCase = triageData[triageIndex];
+            if (choice === currentCase.management) {
+                sfx.success();
+                btnElement.className = "w-full text-left py-3 px-4 rounded-xl bg-emerald-950/60 border border-emerald-500/80 text-emerald-400 text-xs font-bold flex items-center justify-between";
+                btnElement.innerHTML += `<i class="fa-solid fa-check-double text-emerald-400 ml-2"></i>`;
+                triggerStatsIncrement(true);
+                document.getElementById('triage-score').innerText = `Streak: ${streak}`;
+                showTriageFeedback(true);
+            } else {
+                sfx.error();
+                btnElement.className = "w-full text-left py-3 px-4 rounded-xl bg-red-950/60 border border-red-500/80 text-red-400 text-xs font-bold flex items-center justify-between";
+                btnElement.innerHTML += `<i class="fa-solid fa-circle-xmark"></i>`;
+                triggerStatsIncrement(false);
+                document.getElementById('triage-score').innerText = `Streak: ${streak}`;
+                showTriageFeedback(false);
+            }
+        }
+
+        function showTriageFeedback(isCorrect) {
+            const feedbackBox = document.getElementById('triage-feedback');
+            const data = triageData[triageIndex];
+            feedbackBox.classList.remove('hidden');
+            
+            if (isCorrect) {
+                feedbackBox.className = "p-4 rounded-xl bg-emerald-950/80 border border-emerald-800 text-slate-200 space-y-2";
+                feedbackBox.innerHTML = `
+                    <h3 class="font-bold text-sm text-emerald-400 flex items-center gap-1.5"><i class="fa-solid fa-trophy"></i> Perfect Diagnosis & Field Management!</h3>
+                    <p class="text-xs leading-relaxed"><strong class="text-white">Explanation:</strong> ${data.management} Covered on Slide reference ${data.slide}.</p>
+                `;
+            } else {
+                feedbackBox.className = "p-4 rounded-xl bg-red-950/80 border border-red-800 text-slate-200 space-y-2";
+                feedbackBox.innerHTML = `
+                    <h3 class="font-bold text-sm text-red-400 flex items-center gap-1.5"><i class="fa-solid fa-circle-exclamation"></i> Incorrect Protocol</h3>
+                    <p class="text-xs leading-relaxed"><strong class="text-white">Correct Protocol:</strong> ${data.diagnosis}. Management entails: ${data.management}</p>
+                `;
+            }
+
+            // Reveal Next Button
+            const nextBtn = document.getElementById('btn-next-triage');
+            nextBtn.classList.remove('hidden');
+            nextBtn.onclick = () => {
+                triageIndex = (triageIndex + 1) % triageData.length;
+                renderTriageCase();
+            };
+        }
+
+        // --- GAME: PATHOLOGY MATCHER ---
+        function startMatchGame() {
+            matchIndex = 0;
+            matchCorrectCount = 0;
+            document.getElementById('match-score').innerText = `Correct: 0/4`;
+            renderMatchQuestion();
+        }
+
+        function renderMatchQuestion() {
+            const currentItem = matchData[matchIndex];
+            document.getElementById('illustration-container').innerHTML = currentItem.svg;
+            document.getElementById('match-feedback').classList.add('hidden');
+
+            // Shuffle Answers
+            const answers = matchData.map(d => d.name);
+            answers.sort(() => Math.random() - 0.5);
+
+            const optionsGrid = document.getElementById('match-options');
+            optionsGrid.innerHTML = '';
+
+            answers.forEach(ans => {
+                const btn = document.createElement('button');
+                btn.className = "py-3.5 px-3 bg-slate-800 border border-slate-700 rounded-xl text-xs font-semibold text-center active:scale-95 transition-transform hover:bg-slate-700/50";
+                btn.innerText = ans;
+                btn.onclick = () => evaluateMatchAnswer(ans, btn);
+                optionsGrid.appendChild(btn);
+            });
+        }
+
+        function evaluateMatchAnswer(selectedAnswer, btnElement) {
+            const currentItem = matchData[matchIndex];
+            const feedback = document.getElementById('match-feedback');
+            feedback.classList.remove('hidden');
+
+            // Disable all option buttons
+            document.querySelectorAll('#match-options button').forEach(b => b.disabled = true);
+
+            if (selectedAnswer === currentItem.name) {
+                sfx.success();
+                matchCorrectCount++;
+                btnElement.className = "py-3.5 px-3 bg-emerald-950/80 border border-emerald-500/80 rounded-xl text-xs font-bold text-center text-emerald-400";
+                feedback.className = "p-3.5 rounded-xl bg-emerald-950/60 border border-emerald-800 text-xs text-slate-200 text-left space-y-1";
+                feedback.innerHTML = `
+                    <div class="font-bold text-emerald-400 flex items-center gap-1.5"><i class="fa-solid fa-square-check"></i> Correct diagnosis!</div>
+                    <p class="text-[11px] leading-relaxed">${currentItem.desc}</p>
+                `;
+            } else {
+                sfx.error();
+                btnElement.className = "py-3.5 px-3 bg-red-950/80 border border-red-500/80 rounded-xl text-xs font-bold text-center text-red-400";
+                feedback.className = "p-3.5 rounded-xl bg-red-950/60 border border-red-800 text-xs text-slate-200 text-left space-y-1";
+                feedback.innerHTML = `
+                    <div class="font-bold text-red-400 flex items-center gap-1.5"><i class="fa-solid fa-square-xmark"></i> Missed!</div>
+                    <p class="text-[11px] leading-relaxed">This illustration shows: <strong class="text-white">${currentItem.name}</strong>. ${currentItem.desc}</p>
+                `;
+            }
+
+            document.getElementById('match-score').innerText = `Correct: ${matchCorrectCount}/4`;
+
+            // Timeout to go to next question
+            setTimeout(() => {
+                matchIndex++;
+                if (matchIndex < matchData.length) {
+                    renderMatchQuestion();
+                } else {
+                    renderMatchEnd();
+                }
+            }, 3000);
+        }
+
+        function renderMatchEnd() {
+            const container = document.getElementById('illustration-container');
+            container.innerHTML = `
+                <div class="text-center py-6 space-y-2">
+                    <i class="fa-solid fa-award text-yellow-400 text-5xl animate-bounce"></i>
+                    <h3 class="font-bold text-base">Match Game Over!</h3>
+                    <p class="text-xs text-emerald-400">Successfully matched ${matchCorrectCount} out of 4 visuals.</p>
+                </div>
+            `;
+            document.getElementById('match-options').innerHTML = `
+                <button onclick="startMatchGame()" class="col-span-2 py-3 bg-sky-500 text-slate-950 font-bold rounded-xl text-xs active:scale-95 transition-transform flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-rotate-right"></i> Try Pathology Matcher Again
+                </button>
+            `;
+            document.getElementById('match-feedback').classList.add('hidden');
+        }
+
+        // --- GAME: EYE TRACKER CN ASSESSMENT ---
+        let currentEyeScenario = 'blowout'; // randomized scenario
+        const eyeScenarios = ['normal', 'blowout', 'anisocoria'];
+
+        function initPenlightControls() {
+            const penlight = document.getElementById('penlight');
+            const canvas = document.getElementById('tracking-canvas');
+            const leftPupil = document.getElementById('left-pupil');
+            const rightPupil = document.getElementById('right-pupil');
+
+            let isDragging = false;
+
+            // Touch / Mouse events configuration
+            const dragStart = () => {
+                sfx.tap();
+                isDragging = true;
+                document.getElementById('tracking-instruct').style.opacity = '0';
+            };
+
+            const dragMove = (e) => {
+                if (!isDragging) return;
+                e.preventDefault();
+                
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                const rect = canvas.getBoundingClientRect();
+                let x = clientX - rect.left - 24; // offset width
+                let y = clientY - rect.top - 24;  // offset height
+
+                // clamp penlight inside canvas boundaries
+                x = Math.max(0, Math.min(x, rect.width - 48));
+                y = Math.max(0, Math.min(y, rect.height - 48));
+
+                penlight.style.left = `${x}px`;
+                penlight.style.top = `${y}px`;
+
+                // Calculate eye pupil positions based on penlight position
+                updatePupilTracking(x, y, rect.width, rect.height);
+            };
+
+            const dragEnd = () => {
+                isDragging = false;
+            };
+
+            penlight.addEventListener('mousedown', dragStart);
+            penlight.addEventListener('touchstart', dragStart, {passive: false});
+
+            window.addEventListener('mousemove', dragMove);
+            window.addEventListener('touchmove', dragMove, {passive: false});
+
+            window.addEventListener('mouseup', dragEnd);
+            window.addEventListener('touchend', dragEnd);
+
+            // Set dynamic scenario
+            setRandomEyeScenario();
+        }
+
+        function setRandomEyeScenario() {
+            currentEyeScenario = eyeScenarios[Math.floor(Math.random() * eyeScenarios.length)];
+            document.getElementById('eyetracker-feedback').classList.add('hidden');
+            resetPupilsToCenter();
+        }
+
+        function resetPupilsToCenter() {
+            const leftPupil = document.getElementById('left-pupil');
+            const rightPupil = document.getElementById('right-pupil');
+            
+            leftPupil.style.width = '32px';
+            leftPupil.style.height = '32px';
+            rightPupil.style.width = '32px';
+            rightPupil.style.height = '32px';
+            leftPupil.style.transform = 'translate(0px, 0px)';
+            rightPupil.style.transform = 'translate(0px, 0px)';
+        }
+
+        function updatePupilTracking(penX, penY, canvasW, canvasH) {
+            const leftPupil = document.getElementById('left-pupil');
+            const rightPupil = document.getElementById('right-pupil');
+
+            // Normalized tracking points (-1 to 1)
+            const normX = ((penX / (canvasW - 48)) - 0.5) * 2;
+            const normY = ((penY / (canvasH - 48)) - 0.5) * 2;
+
+            // Pupil movement scale
+            const maxOffset = 12;
+
+            // Scenario logic
+            if (currentEyeScenario === 'normal') {
+                // Pupils track penlight perfectly
+                leftPupil.style.transform = `translate(${normX * maxOffset}px, ${normY * maxOffset}px)`;
+                rightPupil.style.transform = `translate(${normX * maxOffset}px, ${normY * maxOffset}px)`;
+                // Reactivity to light proximity: pupils contract
+                const distToEyeY = penY - (canvasH / 2);
+                if (Math.abs(distToEyeY) < 50) {
+                    leftPupil.style.width = '18px'; leftPupil.style.height = '18px';
+                    rightPupil.style.width = '18px'; rightPupil.style.height = '18px';
+                } else {
+                    leftPupil.style.width = '32px'; leftPupil.style.height = '32px';
+                    rightPupil.style.width = '32px'; rightPupil.style.height = '32px';
+                }
+            } 
+            else if (currentEyeScenario === 'blowout') {
+                // Left tracks normal. Right tracks normal but is restricted vertically when looking up
+                leftPupil.style.transform = `translate(${normX * maxOffset}px, ${normY * maxOffset}px)`;
+                
+                const restrictedY = normY < 0 ? 0 : normY; // cannot track upward (Y < 0 is upward inside HTML coordinates)
+                rightPupil.style.transform = `translate(${normX * maxOffset}px, ${restrictedY * maxOffset}px)`;
+            } 
+            else if (currentEyeScenario === 'anisocoria') {
+                // Left normal tracking & reactive sizing
+                leftPupil.style.transform = `translate(${normX * maxOffset}px, ${normY * maxOffset}px)`;
+                const distToEyeY = penY - (canvasH / 2);
+                if (Math.abs(distToEyeY) < 50) {
+                    leftPupil.style.width = '18px'; leftPupil.style.height = '18px';
+                } else {
+                    leftPupil.style.width = '32px'; leftPupil.style.height = '32px';
+                }
+
+                // Right eye dilated and non-reactive (Slide 51/54 indication of intracranial pathology)
+                rightPupil.style.transform = `translate(${normX * maxOffset}px, ${normY * maxOffset}px)`;
+                rightPupil.style.width = '44px';
+                rightPupil.style.height = '44px';
+            }
+        }
+
+        function assessEyeReaction(userDiagnosis) {
+            const feedback = document.getElementById('eyetracker-feedback');
+            feedback.classList.remove('hidden');
+
+            if (userDiagnosis === currentEyeScenario) {
+                sfx.success();
+                feedback.className = "p-3.5 rounded-xl bg-emerald-950/70 border border-emerald-800 text-emerald-400 text-xs space-y-1.5 text-left";
+                
+                if (currentEyeScenario === 'normal') {
+                    feedback.innerHTML = `<strong><i class="fa-solid fa-circle-check"></i> Correct Diagnosis: Normal Eye Functions</strong>
+                    <p class="text-[11px] text-slate-300">Pupils show symmetric direct & consensual light accommodation (PEARL) and smooth tracking functions.</p>`;
+                } else if (currentEyeScenario === 'blowout') {
+                    feedback.innerHTML = `<strong><i class="fa-solid fa-circle-check"></i> Correct Diagnosis: Orbital Blowout Fracture</strong>
+                    <p class="text-[11px] text-slate-300">Slide 61: Restricted upward tracking of the injured eye because of herniation and entrapment of the inferior extraocular muscle.</p>`;
+                } else if (currentEyeScenario === 'anisocoria') {
+                    feedback.innerHTML = `<strong><i class="fa-solid fa-circle-check"></i> Correct Diagnosis: Anisocoria (Unequal Pupils)</strong>
+                    <p class="text-[11px] text-slate-300">Slides 51/54: Direct indication of potential intracranial pressure/brain injury from rapid blood buildup (Hematoma) compressing cranial nerve III.</p>`;
+                }
+            } else {
+                sfx.error();
+                feedback.className = "p-3.5 rounded-xl bg-red-950/70 border border-red-800 text-red-400 text-xs text-left";
+                feedback.innerHTML = `<strong><i class="fa-solid fa-circle-xmark"></i> Incorrect Assessment</strong>
+                <p class="text-[11px] text-slate-300">Study pupil behaviors carefully while moving the penlight. Try re-evaluating the tracking lines.</p>`;
+            }
+
+            // Shuffle / Set up next evaluation button
+            setTimeout(() => {
+                setRandomEyeScenario();
+                document.getElementById('penlight').style.left = 'calc(50% - 24px)';
+                document.getElementById('penlight').style.bottom = '15px';
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
+```eof
+
+Your interactive medical training game is ready! Please save the code above as an `.html` file (for example, `sports_med_triage_trainer.html`). 
+
+### How to use this file on an iPhone:
+1. Save the file and host it (e.g., using GitHub Pages, Vercel, Netlify) or email it to your students.
+2. Open the link on an iPhone's Safari or Chrome browser.
+3. For the best "native app" experience, tap the **Share** button in Safari and choose **"Add to Home Screen"**. This removes the browser address bar, making it function like an installed App Store game!
